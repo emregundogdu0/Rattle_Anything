@@ -10,7 +10,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import __version__, emit, evidence
+from . import __version__, emit, evidence, proof
 from .ir import Unsupported
 from .model import build
 from .python_source import functions, read_function
@@ -94,12 +94,17 @@ def port(a) -> int:
         file = out / rel
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text, encoding="utf-8", newline="\n")
+    state = PROOF
+    if a.command == "prove" and not any(c.status == "fail" for c in checks):
+        proved = proof.check(out, fn, bounds.word, rows, want, [a.bazel], a.bazel_flag)
+        checks.append(proved)
+        state = f"{'PROVED' if proved.status == 'pass' else 'NOT PROVED'}: {proved.detail}"
     failed = any(c.status == "fail" for c in checks)
     limits = emit.requires_clauses(model, bounds)
     report = {"rattle_it": __version__, "function": f"{path.name}::{name}", "rattle_revision": emit.RATTLE_REV,
               "source_sha256": hashlib.sha256(source.encode()).hexdigest(), "seed": a.seed,
               "contract": emit.contract(model, bounds), "limits": limits,
-              "checks": evidence.as_json(checks), "rattle_proof": PROOF,
+              "checks": evidence.as_json(checks), "rattle_proof": state,
               "files": {k: hashlib.sha256(v.encode()).hexdigest() for k, v in sorted(generated.items())}}
     mine.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     if a.json:
@@ -108,7 +113,8 @@ def port(a) -> int:
     print(f"{path.name}::{name} -> {out}")
     for c in checks:
         print(f"  {c.status:8} {c.name}: {c.detail}")
-    print(f"  {'not run':8} port = model for every input (Rattle's proof): build it with `bazel build //:{name}`")
+    if state == PROOF:
+        print(f"  {'not run':8} {proof.NAME}: `rattle-it prove` runs it")
     for limit in limits:
         print(f"  limit    {limit}")
     print("  contract " + emit.contract(model, bounds)[-1])
@@ -125,22 +131,27 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("scan", help="list which functions of a file can be ported, and why the others can't")
     s.add_argument("file")
     t = sub.add_parser("port", help="write a function's model, port and proofs, and compare them with the original")
-    t.add_argument("target", help="file.py::function")
-    t.add_argument("-o", "--out")
-    t.add_argument("--types", action="append", default=[], metavar="NAME=TYPE", help="a parameter's type, such as x=u8")
-    t.add_argument("--requires", help='a limit on the inputs, in Python, such as "y != 0"')
-    t.add_argument("--cases", type=int, default=2000)
-    t.add_argument("--seed", type=int, default=0)
-    t.add_argument("--force", action="store_true")
-    t.add_argument("--antt", help="AnTT's binary, at target/release/antt in its folder")
-    t.add_argument("--antt-volume", help="a Docker volume with a built rattle/antt")
-    for q in (s, t):
+    r = sub.add_parser("prove", help="port a function, then have Rattle check the proof. This needs Rattle's compiler: "
+                                     "the port's MODULE.bazel says where")
+    r.add_argument("--bazel", default="bazel", help="Bazel's binary")
+    r.add_argument("--bazel-flag", action="append", default=[], metavar="FLAG", help="such as --bazel-flag=--disk_cache=DIR")
+    for q in (t, r):
+        q.add_argument("target", help="file.py::function")
+        q.add_argument("-o", "--out")
+        q.add_argument("--types", action="append", default=[], metavar="NAME=TYPE", help="a parameter's type, such as x=u8")
+        q.add_argument("--requires", help='a limit on the inputs, in Python, such as "y != 0"')
+        q.add_argument("--cases", type=int, default=2000)
+        q.add_argument("--seed", type=int, default=0)
+        q.add_argument("--force", action="store_true")
+        q.add_argument("--antt", help="AnTT's binary, at target/release/antt in its folder")
+        q.add_argument("--antt-volume", help="a Docker volume with a built rattle/antt")
+    for q in (s, t, r):
         q.add_argument("--int", default="u32", choices=["u8", "u16", "u32", "u64"], help="what a plain `int` is")
         q.add_argument("--max-len", type=int, default=2**32 - 1, help="the longest list, where that matters")
         q.add_argument("--json", action="store_true")
     a = p.parse_args(argv)
     try:
-        return {"scan": scan, "port": port}[a.command](a)
+        return {"scan": scan, "port": port, "prove": port}[a.command](a)
     except Unsupported as e:
         print(f"rattle-it: can't port this: {e}", file=sys.stderr)
         return 2
