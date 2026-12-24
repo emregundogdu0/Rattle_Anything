@@ -235,7 +235,7 @@ class Reader:
                     # What the loop defines for the first time may be missing after an empty list.
                     out.append(ForEach(s.lineno, ours, self.lists[items].name, inner))
                 case _:
-                    what = {"While": "`while` loops", "For": "this kind of `for` loop (use `for x in xs`)",
+                    what = {"While": "a `while` loop", "For": "this kind of `for` loop (use `for x in xs`)",
                             "Raise": "`raise`", "Assert": "`assert`", "Try": "`try`", "Break": "`break`",
                             "Continue": "`continue`", "Expr": "a call for its side effect"}
                     raise Unsupported(f"{what.get(type(s).__name__, type(s).__name__)} isn't supported yet", s.lineno)

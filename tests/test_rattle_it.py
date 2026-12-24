@@ -213,7 +213,7 @@ class CommandLine(unittest.TestCase):
     def test_port_refuses(self):
         code, _, err = run("port", f"{EXAMPLES}::gcd")
         self.assertEqual(2, code)
-        self.assertIn("while", err)
+        self.assertIn("a `while` loop isn't supported yet", err)
 
 
 if __name__ == "__main__":
