@@ -93,10 +93,10 @@ class If(Expr):
 
 @dataclass(frozen=True)
 class LoopCall(Expr):
-    """The model's call of its loop: `args` for the loop's parameters, then the list."""
+    """The model's call of its loop: `args` for what the loop changes, then the list if it has one."""
 
     args: tuple[Expr, ...]
-    items: str
+    items: str | None
 
 
 # --- statements ------------------------------------------------------------------------
@@ -129,6 +129,12 @@ class Return(Stmt):
 class ForEach(Stmt):
     var: str
     items: str
+    body: tuple[Stmt, ...]
+
+
+@dataclass(frozen=True)
+class While(Stmt):
+    c: Expr
     body: tuple[Stmt, ...]
 
 
@@ -166,15 +172,21 @@ class Loop:
 
     The recursion passes the accumulators along just as the original's loop does, so the
     port's invariant is preserved by unfolding one step. No induction is needed.
+
+    A `while` has no list, but a condition and a measure: `loop params accs = loop params steps`
+    where the condition holds, and `done` where it doesn't. The measure falls in each turn.
     """
 
-    var: str
-    items: str
+    var: str | None
+    items: str | None
     params: list[str]  # parameters of the function that `steps` or `done` mention
     accs: list[str]
     init: list[Expr]
     steps: list[Expr]
     done: Expr
+    test: Expr | None = None
+    measure: Expr | None = None
+    meter: list[int] | None = field(default=None, compare=False)  # turns that a test run may still take
 
 
 @dataclass
@@ -209,7 +221,7 @@ def names(e: Expr) -> set[str]:
         case Var(name) | Len(name):
             return {name}
         case LoopCall(args, items):
-            return {items}.union(*(names(a) for a in args))
+            return ({items} if items else set()).union(*(names(a) for a in args))
     return set().union(*(names(c) for c in children(e)))
 
 
@@ -238,7 +250,7 @@ def assigned(stmts: tuple[Stmt, ...]) -> set[str]:
                 out.add(name)
             case IfStmt(_, _, then, orelse):
                 out |= assigned(then) | assigned(orelse)
-            case ForEach(_, _, _, body):
+            case ForEach(_, _, _, body) | While(_, _, body):
                 out |= assigned(body)
     return out
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .ir import (
     Assign, Bin, BoolLit, Cmp, Expr, ForEach, Function, If, IfStmt, Len, Lit, Logic, Loop, LoopCall, Model,
-    Not, Return, Stmt, Unsupported, Var, always_returns, assigned, may_return, names, size, substitute,
+    Not, Return, Stmt, Unsupported, Var, While, always_returns, assigned, may_return, names, size, substitute,
 )
+from .measure import find
 
 LIMIT = 4000  # nodes; a longer model is no use to a reader or to a prover
 
@@ -43,6 +46,21 @@ def build(fn: Function) -> Model:
                     init = [env[a] for a in accs]
                     loops.append(Loop(var, items, params, accs, init, steps, done))
                     return LoopCall(tuple(init), items)
+                case While(line, c, body):
+                    accs = sorted(assigned(body) & env.keys())
+                    inside = {**env, **{a: Var(a) for a in accs}}
+                    test, after = checked(substitute(c, inside)), step(body, inside)
+                    steps = [after[a] for a in accs]
+                    measure = find(test, accs, steps, {a for a in accs if fn.kinds[a] == "int"})
+                    if measure is None:
+                        raise Unsupported("can't show that this loop ends; its condition alone has to make a variable fall, or "
+                                          "the gap between two numbers that it compares with `<` or `<=`", line)
+                    done = run(rest, inside)
+                    used = set().union(names(done), names(test), *(names(e) for e in steps))
+                    params = [p for p in order if p in used]
+                    init = [env[a] for a in accs]
+                    loops.append(Loop(None, None, params, accs, init, steps, done, test, measure))
+                    return LoopCall(tuple(init), None)
         raise AssertionError("the front end checks that every path returns")
 
     def step(stmts: tuple[Stmt, ...], env: dict[str, Expr]) -> dict[str, Expr]:
@@ -65,6 +83,10 @@ def build(fn: Function) -> Model:
     start: dict[str, Expr] = {p.name: Var(p.name) for p in fn.params if not p.is_list}
     top = run(fn.body, start)
     return Model(fn, top, loops[0] if loops else None)
+
+
+class TooLong(Exception):
+    """The run took more turns than its loop's meter allows."""
 
 
 def evaluate(e: Expr, env: dict[str, object], loop: Loop | None = None):
@@ -112,6 +134,17 @@ def evaluate(e: Expr, env: dict[str, object], loop: Loop | None = None):
         case LoopCall(args, items):
             state = {p: env[p] for p in loop.params}
             state.update(zip(loop.accs, [evaluate(a, env, loop) for a in args]))
+            if items is None:
+                # The model counts its turns, so a wrong measure has to give a wrong answer here too.
+                for _ in range(evaluate(loop.measure, state, loop) + 1):
+                    if not evaluate(loop.test, state, loop):
+                        break
+                    if loop.meter is not None:
+                        loop.meter[0] -= 1
+                        if loop.meter[0] < 0:
+                            raise TooLong
+                    state.update(zip(loop.accs, [evaluate(s, state, loop) for s in loop.steps]))
+                return evaluate(loop.done, state, loop)
             for x in env[items]:
                 now = {**state, loop.var: x}
                 state.update(zip(loop.accs, [evaluate(s, now, loop) for s in loop.steps]))
@@ -122,3 +155,13 @@ def evaluate(e: Expr, env: dict[str, object], loop: Loop | None = None):
 def call(model: Model, args: list) -> int | bool:
     env = {p.name: a for p, a in zip(model.function.params, args)}
     return evaluate(model.top, env, model.loop)
+
+
+def turns(model: Model, args: list, most: int) -> int | None:
+    """How many turns a call's `while` takes, or None if they are over `most`."""
+    meter = [most]
+    try:
+        call(replace(model, loop=replace(model.loop, meter=meter)), args)
+    except TooLong:
+        return None
+    return most - meter[0]
