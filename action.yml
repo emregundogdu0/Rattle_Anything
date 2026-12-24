@@ -1,0 +1,57 @@
+name: rattle-it
+description: Port Python functions to Rattle and have Rattle prove, for every input, that the port equals the function's model.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  functions:
+    description: >-
+      One function a line, as `file.py::function`, with any options of `rattle-it port` after it, such as
+      `src/price.py::discount --requires "percent <= 100"`.
+    required: true
+
+outputs:
+  ports:
+    description: The folder with each port, its model, its proofs and its evidence.json.
+    value: ${{ steps.prove.outputs.ports }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check the machine
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS-$RUNNER_ARCH" != Linux-X64 ] || ! grep -qw avx2 /proc/cpuinfo; then
+          echo "::error title=rattle-it::Rattle needs x86-64 Linux with AVX2, such as ubuntu-latest"; exit 1
+        fi
+        if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+          echo "::error title=rattle-it::rattle-it needs Python 3.11 or later"; exit 1
+        fi
+    - name: Restore Rattle's library
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/rattle-it/cache
+        key: rattle-it-3237c1496bb7-f33002fbf311-bazel-9.3.1
+    - name: Install Rattle
+      shell: bash
+      env:
+        ACTION: ${{ github.action_path }}
+      run: bash "$ACTION/ci/install-rattle.sh" "$RUNNER_TEMP/rattle-it"
+    - name: Prove
+      id: prove
+      shell: bash
+      env:
+        ACTION: ${{ github.action_path }}
+        FUNCTIONS: ${{ inputs.functions }}
+      run: |
+        export RATTLE_IT_WORK="$RUNNER_TEMP/rattle-it" PYTHONPATH="$ACTION/src${PYTHONPATH:+:$PYTHONPATH}"
+        python3 -P "$ACTION/ci/action.py"
+    # Rattle's library takes minutes and never changes, so it is kept even if a function isn't proved.
+    - name: Save Rattle's library
+      if: always() && steps.cache.outputs.cache-hit != 'true' && steps.prove.outputs.decided == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/rattle-it/cache
+        key: rattle-it-3237c1496bb7-f33002fbf311-bazel-9.3.1
