@@ -109,19 +109,22 @@ class Contracts(unittest.TestCase):
             model, bounds = port(self.source, name)
             self.assertEqual([], emit.requires_clauses(model, bounds))
 
-    def test_the_width_of_a_xor_is_that_of_the_final_ranges(self):
+    def test_the_width_of_an_or_or_xor_is_that_of_the_final_ranges(self):
         for name in PORTABLE:
-            self.assertEqual([32] if name == "fnv1a" else [], port(self.source, name)[1].xors, name)
+            self.assertEqual([("^", 32)] if name == "fnv1a" else [], port(self.source, name)[1].widths, name)
+        self.assertEqual([("|", 16)], port(CHECKSUMS.read_text(encoding="utf-8"), "bsd_checksum")[1].widths)
         # The type of the port already says that this one fits.
-        self.assertEqual([], port("def f(x: 'u8', y: 'u8'):\n    return x ^ y\n")[1].xors)
-        self.assertEqual([8, 16], port("def f(x: 'u8', y: 'u16'):\n    return ((x ^ 1) + (x ^ y)) * 9\n")[1].xors)
+        self.assertEqual([], port("def f(x: 'u8', y: 'u8'):\n    return x ^ y\n")[1].widths)
+        mixed = "def f(x: 'u8', y: 'u16'):\n    return ((x ^ 1) + (x | y)) * 9\n"
+        self.assertEqual([("^", 8), ("|", 16)], port(mixed)[1].widths)
+        self.assertIn("(auto, bit_xor-fits-8, bit_or-fits-16)", emit.proofs(port(mixed)[1]))
 
-    def test_only_a_xor_adds_a_lemma_to_the_tactic(self):
+    def test_only_an_or_or_xor_adds_a_lemma_to_the_tactic(self):
         for name in PORTABLE:
             text = emit.proofs(port(self.source, name)[1])
             if name != "fnv1a":
                 self.assertIn("use auto as default_tactic", text, name)
-                self.assertNotIn("bit_xor", text, name)
+                self.assertNotIn("bit_", text, name)
                 continue
             self.assertIn("pub bit_xor-fits-32 : (a b : ℕ) → a < 2 ^ 32 → b < 2 ^ 32 → bit_xor a b < 2 ^ 32\n"
                           "bit_xor-fits-32 = bit_xor-lt-two-pow 32\n", text)
