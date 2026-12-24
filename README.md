@@ -3,7 +3,7 @@
 **Give it a Python function. Get a [Rattle](https://github.com/anthropics/rattle) port whose contract is the whole function.**
 
 > [!WARNING]
-> Early work. Rattle has proved all 11 ports of [`examples/`](examples) that rattle-it writes, for every input that their contracts allow: see [what is proved](#what-is-proved). That a model means what the Python does is tested, not proved. Unofficial, and not affiliated with Anthropic.
+> Early work. Rattle has proved all 16 ports of [`examples/`](examples) that rattle-it writes, for every input that their contracts allow: see [what is proved](#what-is-proved). That a model means what the Python does is tested, not proved. Unofficial, and not affiliated with Anthropic.
 
 A proof is only as good as its contract. This contract for `x // y` can be proved, and a port that always returns 0 meets it:
 
@@ -92,18 +92,28 @@ To use AnTT, build it from Rattle's repository (`cargo build --release -p antt`,
 
 ## What is proved
 
-On 2026-12-24, [the real Rattle compiler checked these ports](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51570706635) as rattle-it wrote them, with no proof added by hand:
+On 2026-12-24, [the real Rattle compiler checked these ports](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51578130265) as rattle-it wrote them, with no proof added by hand:
 
 - without a loop: `clamp`, `is_leap`, `days_in_month`, `distance`, and `div` for `y != 0`
-- with a loop: `count_above`, `average`, `luhn_valid`, `adler32`, `fnv1a`, `bsd_checksum`
+- with a `for` loop: `count_above`, `average`, `luhn_valid`, `adler32`, `fnv1a`, `bsd_checksum`
+- with a `while` loop, which Rattle also proves to end: `gcd`, `digit_sum`, `count_ones`, `mod_pow`, `square_root`
 
 `count_above`, `average` and `luhn_valid` are proved for lists of up to 4,294,967,295 items, a limit that their contracts state. For `fnv1a` and `bsd_checksum`, rattle-it also writes [a lemma](src/rattle_it/emit.py) on how large a `^` or `|` can get. [Without it](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51564741446), Rattle couldn't prove them.
+
+Not every port that rattle-it writes can be proved. Of [16 random functions with a `while`](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51577449214), Rattle proved 14. For the other two, the report names the goal that it left open.
 
 A yes from a compiler that accepts everything would mean nothing. So each port is then given a wrong answer for one input, and Rattle has to refuse it.
 
 ## What it can port
 
-Functions over `u8` to `u64`, `bool`, `bytes` and lists of those integers, with `if`, `min`, `max`, `len`, arithmetic, bit operations, and one `for x in xs` loop. A plain `int` counts as `u32`, unless you pass `--int` or `--types x=u8`.
+Functions over `u8` to `u64`, `bool`, `bytes` and lists of those integers, with `if`, `min`, `max`, `len`, arithmetic, bit operations, and one loop: `for x in xs` or `while`. A plain `int` counts as `u32`, unless you pass `--int` or `--types x=u8`.
+
+A `while` has to end, and rattle-it looks for the reason. Its condition alone has to make a number fall in each turn: a variable, as `b` in `while b: a, b = b, a % b`, the sum of two, or the gap between two sides of a `<` or `<=`. Rattle then proves that it falls. The model of that loop is two equations, which are proved with it:
+
+```antt
+gcd_loop a b ≡ gcd_loop b (a % b)    -- while b isn't 0
+gcd_loop a b ≡ a                     -- once it is
+```
 
 It refuses the rest and says why:
 
@@ -114,7 +124,7 @@ no   change  line 91: `paid - price` may be negative; compare the two sides firs
 
 Python's integers never overflow and Rattle's words do. An analysis of ranges picks a word that every step fits in, or refuses. If a total grows with the list, the contract gets a limit on the length, and the report shows it.
 
-Not yet: `while`, `return` in a loop, nested loops, negative numbers, strings, floats, classes.
+Not yet: `return` or `break` in a loop, nested loops, a `while` whose end takes more than its condition to see, negative numbers, strings, floats, classes.
 
 ## Safety
 
@@ -132,4 +142,4 @@ The research behind this is in [docs/ARASTIRMA.md](docs/ARASTIRMA.md) (Turkish).
 
 ## License
 
-[MIT](LICENSE). Rattle itself, which this repository doesn't contain, is under the Apache License 2.0.
+rattle-it is under the [MIT License](LICENSE). This repository contains neither [Rattle](https://github.com/anthropics/rattle) nor its compiler. The action downloads both, and Bazel. All three are under the Apache License 2.0: Rattle by Anthropic, Bazel by its authors, and [the compiler's build](https://github.com/spenservalerga/Rattle-Anything) by its author.
