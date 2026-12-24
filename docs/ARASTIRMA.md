@@ -68,16 +68,17 @@ Bizde aynı fonksiyonun sözleşmesi `result ≡ div_model x y`. Yanlış cevap 
 2. Aynı ara temsilden AnTT modelini, Rattle portunu ve döngü değişmezini üret.
 3. Taşma, negatif sonuç ve sıfıra bölmeyi önceden ele. Gereken sınırı sözleşmeye yaz ve raporda göster.
 4. Modeli orijinalle karşılaştır. Model metnini AnTT'nin çekirdeğine de hesaplat ve yanlış cevabı reddettiğini gör.
-5. Port = model kısmını Rattle'a kanıtlat. 24 Aralık'ta 11 örneğin 11'inde başarılı oldu.
+5. Port = model kısmını Rattle'a kanıtlat. 24 Aralık'ta 16 örneğin 16'sında başarılı oldu.
 
 ## Bugünkü kanıtlar
 
-- 10 örnek fonksiyonun hepsinde model, port ve orijinal aynı cevabı veriyor. `bsd_checksum` dışındaki 9 modeli AnTT de doğruladı.
+- 15 örnek fonksiyonun hepsinde model, port ve orijinal aynı cevabı veriyor. `bsd_checksum` dışındaki 14 modeli AnTT de doğruladı.
 - 2.400 rastgele fonksiyondan 2.232'si çevrildi (1.018'i döngülü), kalanı reddedildi. Beş tohumda port rustc ile denendi; altıncı tohumda model, 60 fonksiyon için AnTT ile de denendi. Fark çıkmadı.
 - Fuzz testi geliştirme sırasında iki gerçek hata buldu (dar kelime seçimi, türsüz sabitler). İkisi de düzeltildi.
 - Bilerek yerleştirilen 4 hatanın 4'ünü testler yakaladı.
-- **Rattle'ın gerçek derleyicisi 11 portun hepsini sözleşmenin izin verdiği tüm girdiler için kanıtladı** (24 Aralık, GitHub Actions). On birincisi `y != 0` sınırıyla `div`. Aynı iş artık herkesin kendi dosyasıyla kullanabileceği bir GitHub Action. Elle kanıt eklenmedi. `fnv1a` ve `bsd_checksum` ilk denemede takıldı; üretici `^` ve `|` için birer sınır lemması yazmaya başlayınca geçtiler. Portların gizli hata eklenmiş hâllerini de reddetti.
+- **Rattle'ın gerçek derleyicisi 16 portun hepsini sözleşmenin izin verdiği tüm girdiler için kanıtladı** (24 Aralık, GitHub Actions). Bunlardan biri `y != 0` sınırıyla `div`. Aynı iş artık herkesin kendi dosyasıyla kullanabileceği bir GitHub Action. Elle kanıt eklenmedi. `fnv1a` ve `bsd_checksum` ilk denemede takıldı; üretici `^` ve `|` için birer sınır lemması yazmaya başlayınca geçtiler. Portların gizli hata eklenmiş hâllerini de reddetti.
 - AnTT, `adler32` değişmezinin korunduğunu ve `average` toplamının taşmadığını tüm girdiler için kabul etti. Bu, Rattle'ın üreteceği hedeflerin elle yazılmış bir benzeri; yerine geçmez.
+- **`while`:** Rattle, seçtiğimiz `while` örneklerinin hepsini kanıtladı; döngünün bittiğini de. Rastgele üretilmiş 16 `while` fonksiyonunun [14'ünü kanıtladı](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51577449214), ikisinde `turns-preserved` hedefi açık kaldı. İkisi de `|` ve bölme dolu uzun fonksiyonlar.
 
 ## Bilinmeyenler
 
@@ -85,6 +86,6 @@ Bizde aynı fonksiyonun sözleşmesi `result ≡ div_model x y`. Yanlış cevap 
 
 ## Sıradaki adımlar
 
-1. `while` (gcd), döngü içinde `return` ve işaretli tamsayılar.
+1. Döngü içinde `return` ve `break`, sonra işaretli tamsayılar.
 2. Rust ve TypeScript kaynakları; ara temsil buna uygun.
 3. Kodlama ajanları için skill ve MCP; rakiplerin çoğunda var.
