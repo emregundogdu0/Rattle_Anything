@@ -22,8 +22,7 @@ def corpus():
             model, bounds = translate(source, f"f{i}", {}, "u32", None, 2**32 - 1)
         except Unsupported:
             continue
-        rows, _ = evidence.inputs(model, i, 40)
-        rows = rows if len(rows) <= 300 else rows[:: len(rows) // 300]
+        rows, _ = evidence.inputs(model, i, 40, most=300)
         want = evidence.answers(evidence.load(source, None, f"f{i}"), model.function, rows)
         out.append((source, model, bounds, rows, want))
     return out
@@ -36,7 +35,9 @@ class Fuzz(unittest.TestCase):
 
     def test_enough_functions_are_accepted(self):
         self.assertGreater(len(self.corpus), COUNT // 4)
-        self.assertGreater(sum(m.loop is not None for _, m, *_ in self.corpus), COUNT // 40)
+        for kind in ("for", "while"):
+            found = sum(m.loop is not None and (m.loop.items is None) == (kind == "while") for _, m, *_ in self.corpus)
+            self.assertGreater(found, COUNT // 40, kind)
 
     def test_model_and_port_agree_with_the_original(self):
         for source, model, bounds, rows, want in self.corpus:
