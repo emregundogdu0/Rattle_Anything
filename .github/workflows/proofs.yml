@@ -26,6 +26,33 @@ jobs:
       - run: PYTHONPATH=src:tests python3 -m unittest discover tests
 
   proofs:
+    name: proofs (${{ matrix.kind }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: no loop
+            functions: |
+              examples/everyday.py::clamp
+              examples/everyday.py::is_leap
+              examples/everyday.py::days_in_month
+              examples/everyday.py::distance
+              examples/everyday.py::div --requires "y != 0"
+          - kind: for
+            functions: |
+              examples/everyday.py::fnv1a
+              examples/everyday.py::adler32
+              examples/everyday.py::luhn_valid
+              examples/everyday.py::count_above
+              examples/everyday.py::average
+              examples/checksums.py::bsd_checksum
+          - kind: while
+            functions: |
+              examples/everyday.py::gcd
+              examples/loops.py::digit_sum
+              examples/loops.py::count_ones
+              examples/loops.py::mod_pow
+              examples/loops.py::square_root
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -34,18 +61,7 @@ jobs:
           persist-credentials: false
       - uses: ./
         with:
-          functions: |
-            examples/everyday.py::clamp
-            examples/everyday.py::is_leap
-            examples/everyday.py::days_in_month
-            examples/everyday.py::distance
-            examples/everyday.py::div --requires "y != 0"
-            examples/everyday.py::fnv1a
-            examples/everyday.py::adler32
-            examples/everyday.py::luhn_valid
-            examples/everyday.py::count_above
-            examples/everyday.py::average
-            examples/checksums.py::bsd_checksum
+          functions: ${{ matrix.functions }}
 
   # As another repository would use it: no checkout, a file of its own, and Rattle's library from the cache.
   as-a-user:
@@ -67,9 +83,9 @@ jobs:
               return paid
 
 
-          def halve(n: int) -> int:
+          def collatz(n: int) -> int:
               while n > 1:
-                  n = n // 2
+                  n = n // 2 if n % 2 == 0 else 3 * n + 1
               return n
           EOF
       - id: rattle
@@ -87,7 +103,7 @@ jobs:
         continue-on-error: true
         uses: emregundogdu0/Rattle_Anything@main
         with:
-          functions: src/price.py::halve
+          functions: src/price.py::collatz
       - run: test "$OUTCOME" = failure
         env:
           OUTCOME: ${{ steps.refused.outcome }}
