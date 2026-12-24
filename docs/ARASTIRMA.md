@@ -68,20 +68,19 @@ Bizde aynı fonksiyonun sözleşmesi `result ≡ div_model x y`. Yanlış cevap 
 2. Aynı ara temsilden AnTT modelini, Rattle portunu ve döngü değişmezini üret.
 3. Taşma, negatif sonuç ve sıfıra bölmeyi önceden ele. Gereken sınırı sözleşmeye yaz ve raporda göster.
 4. Modeli orijinalle karşılaştır. Model metnini AnTT'nin çekirdeğine de hesaplat ve yanlış cevabı reddettiğini gör.
-5. Port = model kısmını Rattle'a kanıtlat. 24 Aralık'ta 9 örneğin 9'unda başarılı oldu.
+5. Port = model kısmını Rattle'a kanıtlat. 24 Aralık'ta 10 örneğin 10'unda başarılı oldu.
 
 ## Bugünkü kanıtlar
 
-- 9 örnek fonksiyonun hepsinde model, port ve orijinal aynı cevabı veriyor. Modelleri AnTT de doğruladı.
+- 10 örnek fonksiyonun hepsinde model, port ve orijinal aynı cevabı veriyor. `bsd_checksum` dışındaki 9 modeli AnTT de doğruladı.
 - 2.400 rastgele fonksiyondan 2.232'si çevrildi (1.018'i döngülü), kalanı reddedildi. Beş tohumda port rustc ile denendi; altıncı tohumda model, 60 fonksiyon için AnTT ile de denendi. Fark çıkmadı.
 - Fuzz testi geliştirme sırasında iki gerçek hata buldu (dar kelime seçimi, türsüz sabitler). İkisi de düzeltildi.
 - Bilerek yerleştirilen 4 hatanın 4'ünü testler yakaladı.
-- **Rattle'ın gerçek derleyicisi 9 portun hepsini tüm girdiler için kanıtladı** (24 Aralık, GitHub Actions). Elle kanıt eklenmedi. `fnv1a` ilk denemede takıldı; üretici `^` için bir sınır lemması yazmaya başlayınca geçti. Portların gizli hata eklenmiş hâllerini de reddetti.
+- **Rattle'ın gerçek derleyicisi 10 portun hepsini tüm girdiler için kanıtladı** (24 Aralık, GitHub Actions). Elle kanıt eklenmedi. `fnv1a` ve `bsd_checksum` ilk denemede takıldı; üretici `^` ve `|` için birer sınır lemması yazmaya başlayınca geçtiler. Portların gizli hata eklenmiş hâllerini de reddetti.
 - AnTT, `adler32` değişmezinin korunduğunu ve `average` toplamının taşmadığını tüm girdiler için kabul etti. Bu, Rattle'ın üreteceği hedeflerin elle yazılmış bir benzeri; yerine geçmez.
 
 ## Bilinmeyenler
 
-- Sınır lemması şimdilik yalnızca `^` için yazılıyor. `|` kullanan benzer bir döngü aynı yerde takılabilir; denenmedi.
 - Python → model çevirisi kanıtlı değil, test ediliyor.
 
 ## Sıradaki adımlar
