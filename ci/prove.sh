@@ -15,6 +15,7 @@ case $2 in
   distance)      bug='if a == 77 && b == 78 { return 0; }' ;;
   fnv1a)         bug='if data_v.len() == 4099 { return 0; }' ;;
   adler32)       bug='if data_v.len() == 4099 { return 0; }' ;;
+  bsd_checksum)  bug='if data_v.len() == 4099 { return 0; }' ;;
   luhn_valid)    bug='if digits.len() == 4099 { return false; }' ;;
   count_above)   bug='if readings.len() == 4099 { return 0; }' ;;
   average)       bug='if values.len() == 4099 { return 0; }' ;;

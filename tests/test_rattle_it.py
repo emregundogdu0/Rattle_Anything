@@ -10,7 +10,8 @@ from rattle_it.cli import main, translate
 from rattle_it.ir import Unsupported
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "everyday.py"
-PORTABLE = ["clamp", "is_leap", "days_in_month", "distance", "fnv1a", "adler32", "luhn_valid", "count_above", "average"]
+PORTABLE = ["clamp", "is_leap", "days_in_month", "distance", "fnv1a", "adler32", "bsd_checksum", "luhn_valid",
+            "count_above", "average"]
 
 
 def port(source: str, name: str = "f", requires: str | None = None, max_len: int = 2**32 - 1, **types):
