@@ -3,7 +3,7 @@
 **Give it a Python function. Get a [Rattle](https://github.com/anthropics/rattle) port whose contract is the whole function.**
 
 > [!WARNING]
-> Early work. Rattle has proved all 9 ports of [`examples/everyday.py`](examples/everyday.py) that rattle-it writes, for every input: see [what is proved](#what-is-proved). That a model means what the Python does is tested, not proved. Unofficial, and not affiliated with Anthropic.
+> Early work. Rattle has proved all 10 ports of [`examples/`](examples) that rattle-it writes, for every input: see [what is proved](#what-is-proved). That a model means what the Python does is tested, not proved. Unofficial, and not affiliated with Anthropic.
 
 A proof is only as good as its contract. This contract for `x // y` can be proved, and a port that always returns 0 meets it:
 
@@ -70,7 +70,8 @@ On 2026-12-24, the real Rattle compiler checked the ports as rattle-it wrote the
 | `clamp` | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51537758528) |
 | `is_leap`, `days_in_month`, `distance` | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51539039039) |
 | `count_above`, `average`, `luhn_valid`, `adler32`, each with a loop | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51539039039) |
-| `fnv1a`, with a loop | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51558032034), once rattle-it also wrote [a lemma](src/rattle_it/emit.py) that `h ^ byte` stays below 2^32 |
+| `fnv1a`, with a loop | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51565996027), with [a lemma](src/rattle_it/emit.py) that rattle-it writes: `h ^ byte` stays below 2^32 |
+| `bsd_checksum`, with a loop | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51565996027), with such a lemma for its `\|`; [without it](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51564741446), Rattle couldn't |
 
 `count_above`, `average` and `luhn_valid` are proved for lists of up to 4,294,967,295 items, a limit that their contracts state.
 
