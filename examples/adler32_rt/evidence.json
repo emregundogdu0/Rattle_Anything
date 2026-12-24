@@ -1,0 +1,44 @@
+{
+  "rattle_it": "0.1.0",
+  "function": "everyday.py::adler32",
+  "rattle_revision": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+  "source_sha256": "61038d3195b0691f6bc3059f0700a55537eb27c171c79785ceca8047902a1df7",
+  "seed": 0,
+  "contract": [
+    "ensures { result ≡ specs.adler32_model data_v.now }"
+  ],
+  "limits": [],
+  "checks": [
+    {
+      "name": "model = original",
+      "status": "pass",
+      "detail": "2000 inputs agree (a sample)",
+      "cases": 2000,
+      "exhaustive": false
+    },
+    {
+      "name": "model text = original (AnTT's kernel)",
+      "status": "pass",
+      "detail": "60 answers computed by the kernel, and a wrong one refused",
+      "cases": 60,
+      "exhaustive": false
+    },
+    {
+      "name": "port = original (rustc stand-in)",
+      "status": "pass",
+      "detail": "2000 inputs agree (a sample)",
+      "cases": 2000,
+      "exhaustive": false
+    }
+  ],
+  "rattle_proof": "NOT RUN: Rattle has not checked this port yet",
+  "files": {
+    ".bazelversion": "ea5c03ac72d50565d704d4bb619237f8cdbd0f1f72f91c49762e66521e9a6126",
+    "BUILD.bazel": "efba8cf73048e46756ea11db4c994d00bf7bff9b5ed7f0a2ce05d3b540c0d60e",
+    "MODULE.bazel": "455b429f14eb1390e2fd191379e34f6df2458d3867f17c4f1c5c42b823da73d8",
+    "proofs/Invariants.antt": "9577a9ca4107a1aca501e700299d2adf44b56856f01513886f8b5d47ff016c6b",
+    "proofs/Lib.antt": "acafd16ee3e3e13e16434526c1394d5bacb11f409efffd2177115954856c3abc",
+    "specs/Lib.antt": "e03e07614e9e08cdf50571c59c9e57acafe1972f74f04d03e8b908ee74ff84de",
+    "src/lib.rt": "2b0908393cefd7d31fdf7574799d4683cfa8b15d8a12a083e53f9ad4a257faef"
+  }
+}

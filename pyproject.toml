@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rattle-it"
+version = "0.1.0"
+description = "Port a Python function to Rattle, with a contract that is the whole function."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+rattle-it = "rattle_it.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,17 @@
+//! `adler32` from everyday.py, ported by rattle-it.
+//! Its contract is the whole function: `result` equals the model in `specs/Lib.antt`.
+
+#![targets("x86_64-linux")]
+
+#[total]
+pub fn adler32(data_v: &[u8]) -> u32
+    ensures { result ≡ specs.adler32_model data_v.now }
+{
+    let mut a: u32 = 1;
+    let mut b: u32 = 0;
+    for &byte in data_v {
+        a = (a + (byte as u32)) % 65521;
+        b = (b + a) % 65521;
+    }
+    (b * 65536) | a
+}

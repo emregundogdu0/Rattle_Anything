@@ -1,0 +1,52 @@
+name: Proofs
+
+# Has the real Rattle compiler check ports of examples/everyday.py. See ci/ for what it runs and trusts.
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "examples/everyday.py", "ci/**", ".github/workflows/proofs.yml"]
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: Functions of examples/everyday.py, separated by spaces
+        default: clamp
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proofs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      FUNCTIONS: ${{ inputs.functions || 'clamp' }}
+      BAZELISK: https://github.com/bazelbuild/bazelisk/releases/download/v1.27.0/bazelisk-linux-amd64
+      BAZELISK_SHA256: e1508323f347ad1465a887bc5d2bfb91cffc232d11e8e997b623227c6b32fb76
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The machine
+        run: lscpu | grep -E 'Model name|^CPU\(s\)'; grep -c -w avx2 /proc/cpuinfo; free -g; df -h /
+      - name: Install Bazelisk as bazel
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/bin/bazel" "$BAZELISK"
+          echo "$BAZELISK_SHA256  $RUNNER_TEMP/bin/bazel" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/bin/bazel"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install Rattle
+        run: bash ci/install-rattle.sh "$RUNNER_TEMP/work"
+      - name: Prove
+        run: |
+          echo "build --disk_cache=$RUNNER_TEMP/bazel-cache" > ~/.bazelrc
+          failed=
+          for f in $FUNCTIONS; do
+            bash ci/prove.sh "$RUNNER_TEMP/work" "$f" || failed="$failed $f"
+          done
+          [ -z "$failed" ] || { echo "Not proved:$failed"; exit 1; }

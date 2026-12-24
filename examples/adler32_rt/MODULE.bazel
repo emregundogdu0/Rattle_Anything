@@ -1,0 +1,8 @@
+"""Set `path` to the `rattle` folder of a built checkout of anthropics/rattle
+at 3237c1496bb7566637d2bacf51c67d8c984d4e56."""
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "../rattle/rattle",
+)

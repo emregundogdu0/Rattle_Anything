@@ -1,0 +1,15 @@
+-- The meaning of `adler32` in everyday.py, written by rattle-it from its source. Don't edit it:
+-- `rattle-it port` compared this text with the original; evidence.json says how far.
+
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, max, min, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
+from native.Bool use eqb, leb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+
+abbrev pub adler32_loop : ℕ → ℕ → List ℕ → ℕ
+adler32_loop a b [] = bit_or (b * 65536) a
+adler32_loop a b (byte ∷ rest) = adler32_loop ((a + byte) % 65521) ((b + ((a + byte) % 65521)) % 65521) rest
+
+abbrev pub adler32_model : List ℕ → ℕ
+adler32_model data_v = adler32_loop 1 0 data_v

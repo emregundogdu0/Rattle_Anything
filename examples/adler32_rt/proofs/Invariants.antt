@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+-- The loop still has to compute what the model computes from here on. One turn of the loop is
+-- one step of `adler32_loop`, so this is kept by unfolding it once.
+
+from Rattle.adler32.crate.given use adler32-given
+from Rattle.adler32.specs use adler32_loop
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, max, min, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from native.Bool use eqb, leb, ltb
+from native.List use length
+from std.Bool use Bool, cond, false, not, true, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use ◌≡◌
+
+abbrev pub adler32 {𝓁} : adler32-given {𝓁, _}
+adler32 = record {
+  loop-byte = λ now. (adler32_loop now.a now.b now.byte-iterator ≡ adler32_loop 1 0 now.data_v.now) × (now.a ≤ 65520) × (now.b ≤ 65520);
+}
