@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ports a function of examples/everyday.py and has Rattle check the proof. Then it plants a bug that shows on a rare
+# Ports a function of examples/ and has Rattle check the proof. Then it plants a bug that shows on a rare
 # input only, and Rattle has to refuse that port, or its yes would mean nothing.
 #
 #   ci/prove.sh DIR FUNCTION      after ci/install-rattle.sh DIR
@@ -22,7 +22,8 @@ case $2 in
   *) echo "prove.sh: no bug to plant in $2" >&2; exit 2 ;;
 esac
 
-PYTHONPATH=$repo/src python3 -m rattle_it port "$repo/examples/everyday.py::$2" -o "$port" --force
+source=$(grep -l "^def $2(" "$repo"/examples/*.py)
+PYTHONPATH=$repo/src python3 -m rattle_it port "$source::$2" -o "$port" --force
 cd "$port"
 cat src/lib.rt
 

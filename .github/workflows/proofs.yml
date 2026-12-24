@@ -1,15 +1,15 @@
 name: Proofs
 
-# Has the real Rattle compiler check ports of examples/everyday.py. See ci/ for what it runs and trusts.
+# Has the real Rattle compiler check ports of examples/*.py. See ci/ for what it runs and trusts.
 
 on:
   push:
     branches: [main]
-    paths: ["src/**", "examples/everyday.py", "ci/**", ".github/workflows/proofs.yml"]
+    paths: ["src/**", "examples/*.py", "ci/**", ".github/workflows/proofs.yml"]
   workflow_dispatch:
     inputs:
       functions:
-        description: Functions of examples/everyday.py, separated by spaces
+        description: Functions of examples/*.py, separated by spaces
         default: clamp
 
 permissions:

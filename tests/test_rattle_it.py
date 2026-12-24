@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
@@ -10,8 +11,8 @@ from rattle_it.cli import main, translate
 from rattle_it.ir import Unsupported
 
 EXAMPLES = Path(__file__).parent.parent / "examples" / "everyday.py"
-PORTABLE = ["clamp", "is_leap", "days_in_month", "distance", "fnv1a", "adler32", "bsd_checksum", "luhn_valid",
-            "count_above", "average"]
+PORTABLE = ["clamp", "is_leap", "days_in_month", "distance", "fnv1a", "adler32", "luhn_valid", "count_above", "average"]
+CHECKSUMS = EXAMPLES.with_name("checksums.py")
 
 
 def port(source: str, name: str = "f", requires: str | None = None, max_len: int = 2**32 - 1, **types):
@@ -133,12 +134,12 @@ class Contracts(unittest.TestCase):
 
 class Evidence(unittest.TestCase):
     def test_every_example_agrees_with_its_original(self):
-        source = EXAMPLES.read_text(encoding="utf-8")
         units = []
-        for name in PORTABLE:
+        for path, name in [*((EXAMPLES, n) for n in PORTABLE), (CHECKSUMS, "bsd_checksum")]:
+            source = path.read_text(encoding="utf-8")
             model, bounds = port(source, name)
             rows, every = evidence.inputs(model.function, 0, 500)
-            want = evidence.answers(evidence.load(source, EXAMPLES, name), model.function, rows)
+            want = evidence.answers(evidence.load(source, path, name), model.function, rows)
             self.assertEqual("pass", evidence.check_model(model, rows, want, every).status, name)
             units.append((model, bounds, rows, want))
         try:
@@ -147,6 +148,13 @@ class Evidence(unittest.TestCase):
             self.skipTest(str(e))
         for (model, _, rows, want), out in zip(units, got):
             self.assertEqual(want, [evidence.parse(g) for g in out], model.function.name)
+
+    def test_the_evidence_here_is_of_the_present_files(self):
+        folder = EXAMPLES.parent / "adler32_rt"
+        report = json.loads((folder / "evidence.json").read_text(encoding="utf-8"))
+        digest = lambda p: hashlib.sha256(p.read_text(encoding="utf-8").encode()).hexdigest()
+        self.assertEqual(digest(EXAMPLES), report["source_sha256"])
+        self.assertEqual({name: digest(folder / name) for name in report["files"]}, report["files"])
 
     def test_another_behaviour_is_caught(self):
         right = "def f(x: 'u8', y: 'u8'):\n    return x // y\n"

@@ -48,14 +48,6 @@ def adler32(data: bytes) -> int:
     return (b << 16) | a
 
 
-def bsd_checksum(data: bytes) -> int:
-    total = 0
-    for byte in data:
-        total = (total >> 1) | ((total & 1) << 15)
-        total = (total + byte) & 0xFFFF
-    return total
-
-
 def luhn_valid(digits: bytes) -> bool:
     odd = len(digits) % 2 == 1
     total = 0
