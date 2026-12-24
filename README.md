@@ -105,3 +105,7 @@ PYTHONPATH=src:tests python -m unittest discover tests
 The fuzz test writes random functions and compares the original, the model and the port. Set `RATTLE_IT_ANTT_VOLUME` or `RATTLE_IT_ANTT` to include AnTT, and `RATTLE_IT_SEED` for other functions.
 
 The research behind this is in [docs/ARASTIRMA.md](docs/ARASTIRMA.md) (Turkish).
+
+## License
+
+[MIT](LICENSE). Rattle itself, which this repository doesn't contain, is under the Apache License 2.0.
