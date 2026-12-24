@@ -7,7 +7,7 @@ import re
 
 from .ir import (
     WIDTHS, Assign, Bin, BoolLit, Cmp, Expr, ForEach, Function, If, IfStmt, Len, Lit, Logic, Not,
-    Param, Return, Stmt, Unsupported, Var, always_returns, may_return,
+    Param, Return, Stmt, Unsupported, Var, While, always_returns, may_return, names,
 )
 
 # Words that mean something in Rattle, in Rust, or in a clause or model that we write.
@@ -193,6 +193,10 @@ class Reader:
                     ours = self._bind(name, kind, s.lineno)
                     out.append(Assign(s.lineno, ours, e))
                     defined = defined | {ours}
+                case ast.Assign(targets=[ast.Tuple(elts=targets)], value=ast.Tuple(elts=values)) \
+                        if len(targets) == len(values) and all(isinstance(t, ast.Name) for t in targets):
+                    stmts, defined = self.together([t.id for t in targets], values, defined, s.lineno)
+                    out += stmts
                 case ast.AugAssign(target=ast.Name(id=name)):
                     whole = ast.copy_location(ast.BinOp(ast.copy_location(ast.Name(name, ast.Load()), s), s.op, s.value), s)
                     e, kind = self.expr(whole, defined)
@@ -221,11 +225,7 @@ class Reader:
                 case ast.For(target=ast.Name(id=name), iter=ast.Name(id=items), body=loop_body, orelse=[]):
                     if items not in self.lists:
                         raise Unsupported(f"`for` over `{items}`, which isn't a list parameter", s.lineno)
-                    if depth or in_loop:
-                        raise Unsupported("a loop inside an `if` or another loop isn't supported yet", s.lineno)
-                    self.loops += 1
-                    if self.loops > 1:
-                        raise Unsupported("more than one loop isn't supported yet", s.lineno)
+                    self.one_loop(depth, in_loop, s.lineno)
                     if name in self.names:
                         raise Unsupported(f"the loop variable `{name}` is also used outside the loop", s.lineno)
                     ours = self._bind(name, "int", s.lineno)
@@ -234,14 +234,62 @@ class Reader:
                         raise Unsupported(f"the loop assigns its own variable `{name}`", s.lineno)
                     # What the loop defines for the first time may be missing after an empty list.
                     out.append(ForEach(s.lineno, ours, self.lists[items].name, inner))
+                case ast.While(test=test, body=loop_body, orelse=[]):
+                    self.one_loop(depth, in_loop, s.lineno)
+                    c = self.truth(test, defined)
+                    inner, _ = self.block(loop_body, defined, depth + 1, True)
+                    # What the loop defines for the first time may be missing if it takes no turn.
+                    out.append(While(s.lineno, c, inner))
                 case _:
-                    what = {"While": "a `while` loop", "For": "this kind of `for` loop (use `for x in xs`)",
+                    what = {"While": "`else` after a `while` loop", "For": "this kind of `for` loop (use `for x in xs`)",
                             "Raise": "`raise`", "Assert": "`assert`", "Try": "`try`", "Break": "`break`",
                             "Continue": "`continue`", "Expr": "a call for its side effect"}
                     raise Unsupported(f"{what.get(type(s).__name__, type(s).__name__)} isn't supported yet", s.lineno)
         return tuple(out), defined
 
+    def one_loop(self, depth: int, in_loop: bool, line: int):
+        if depth or in_loop:
+            raise Unsupported("a loop inside an `if` or another loop isn't supported yet", line)
+        self.loops += 1
+        if self.loops > 1:
+            raise Unsupported("more than one loop isn't supported yet", line)
+
+    def together(self, targets: list[str], values: list[ast.expr], defined: set[str],
+                 line: int) -> tuple[list[Stmt], set[str]]:
+        """`a, b = b, a % b`: each value is read before any name changes."""
+        if len(set(targets)) != len(targets):
+            raise Unsupported("the same name is assigned twice at once", line)
+        read = [self.expr(v, defined) for v in values]
+        ours = [self._bind(t, kind, line) for t, (_, kind) in zip(targets, read)]
+        out, last = [], []
+        for i, (name, (e, kind)) in enumerate(zip(ours, read)):
+            if any(name in names(later) for later, _ in read[i + 1:]):
+                # A later value still reads the old one, so the new one waits.
+                key = name + "\0next"
+                if key not in self.names:
+                    self.names[key] = self._fresh(f"next_{name}")
+                    self.kinds[self.names[key]] = kind
+                out.append(Assign(line, self.names[key], e))
+                last.append(Assign(line, name, Var(self.names[key])))
+            else:
+                out.append(Assign(line, name, e))
+        return out + last, defined | set(ours)
+
     # expressions
+
+    def truth(self, e: ast.expr, defined: set[str]) -> Expr:
+        """A `while`'s condition, where an int stands for "it isn't 0"."""
+        match e:
+            case ast.UnaryOp(op=ast.Not(), operand=operand):
+                return Not(self.truth(operand, defined))
+            case ast.BoolOp(op=op, values=values):
+                parts = [self.truth(v, defined) for v in values]
+                out = parts[-1]
+                for p in reversed(parts[:-1]):
+                    out = Logic("and" if isinstance(op, ast.And) else "or", p, out)
+                return out
+        ours, kind = self.expr(e, defined)
+        return ours if kind == "bool" else Cmp("!=", ours, Lit(0))
 
     def boolean(self, e: ast.expr, defined: set[str]) -> Expr:
         ours, kind = self.expr(e, defined)

@@ -44,11 +44,11 @@ class Action(unittest.TestCase):
                           "src/lib.rt"], ports["clamp_rt"])
 
     def test_one_that_fails_fails_the_step_and_not_the_others(self):
-        code, log, summary, outputs, ports = self.step("everyday.py::gcd\neveryday.py\neveryday.py::none\neveryday.py::clamp")
+        code, log, summary, outputs, ports = self.step("everyday.py::greet\neveryday.py\neveryday.py::none\neveryday.py::clamp")
         self.assertEqual(1, code, log)
         self.assertIn("Rattle proved 1 of 4 functions", summary)
-        line = EXAMPLES.read_text(encoding="utf-8").splitlines().index("    while b:") + 1
-        self.assertIn(f"::error file=everyday.py,line={line},title=rattle-it::gcd: can't port this: line {line}: ", log)
+        line = EXAMPLES.read_text(encoding="utf-8").splitlines().index("def greet(name: str) -> str:") + 1
+        self.assertIn(f"::error file=everyday.py,line={line},title=rattle-it::greet: can't port this: line {line}: ", log)
         self.assertEqual("true", outputs["decided"])
         self.assertEqual({"clamp_rt"}, set(ports))
 
