@@ -117,11 +117,11 @@ class Contracts(unittest.TestCase):
         self.assertEqual([], port("def f(x: 'u8', y: 'u8'):\n    return x ^ y\n")[1].widths)
         mixed = "def f(x: 'u8', y: 'u16'):\n    return ((x ^ 1) + (x | y)) * 9\n"
         self.assertEqual([("^", 8), ("|", 16)], port(mixed)[1].widths)
-        self.assertIn("(auto, bit_xor-fits-8, bit_or-fits-16)", emit.proofs(port(mixed)[1]))
+        self.assertIn("(auto, bit_xor-fits-8, bit_or-fits-16)", emit.proofs(*port(mixed)))
 
     def test_only_an_or_or_xor_adds_a_lemma_to_the_tactic(self):
         for name in PORTABLE:
-            text = emit.proofs(port(self.source, name)[1])
+            text = emit.proofs(*port(self.source, name))
             if name != "fnv1a":
                 self.assertIn("use auto as default_tactic", text, name)
                 self.assertNotIn("bit_", text, name)
