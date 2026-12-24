@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 
 from .ir import (
     U64_MAX, WIDTHS, Assign, Bin, BoolLit, Cmp, Expr, ForEach, Function, If, IfStmt, Len, Lit, Logic, Model,
-    Not, Return, Stmt, Unsupported, Var, assigned, children, names,
+    Not, Return, Stmt, Unsupported, Var, While, assigned, children, names,
 )
 
 Range = tuple[int, int]
@@ -231,25 +231,31 @@ class Analysis:
                 case IfStmt(_, c, then, orelse):
                     self.range(c, st)
                     st = _joined(self.block(then, self.assume(c, True, st)), self.block(orelse, self.assume(c, False, st)))
-                case ForEach():
+                case ForEach() | While():
                     st = self.loop(s, st)
         return st
 
-    def loop(self, s: ForEach, st: State) -> State:
+    def loop(self, s: ForEach | While, st: State) -> State | None:
         model = self.model.loop
         if model is None:
             return st
-        element = next(p.element for p in self.fn.params if p.name == s.items)
         entry = st
         for name in assigned(s.body) & st.env.keys():
             entry = entry.assign(name, st.env[name])
-        entry = entry.assign(s.var, (0, 2 ** WIDTHS[element] - 1))
+        if isinstance(s, ForEach):
+            element = next(p.element for p in self.fn.params if p.name == s.items)
+            entry = entry.assign(s.var, (0, 2 ** WIDTHS[element] - 1))
         init = {a: st.env[a] for a in model.accs}
         marks = sorted({2**w - 1 for w in WIDTHS.values()} | {m for n in _literals(self.fn) for m in (n, max(n - 1, 0))})
 
         def turn(now: dict[str, Range]) -> dict[str, Range]:
-            after = self.block(s.body, replace(entry, env={**entry.env, **now}))
-            return {a: after.env[a] for a in now}
+            start = replace(entry, env={**entry.env, **now})
+            if isinstance(s, While):
+                self.line = s.line
+                self.range(s.c, start)
+                start = self.assume(s.c, True, start)
+            after = self.block(s.body, start)
+            return {a: after.env[a] for a in now} if after else now
 
         def settle(held: dict[str, Range]) -> dict[str, Range]:
             """A range for each other accumulator that a turn of the loop doesn't leave."""
@@ -276,6 +282,7 @@ class Analysis:
             return now
 
         peak, widths, line = self.peak, set(self.widths), s.line
+        most_turns = self.max_len if isinstance(s, ForEach) else self.turns(model.measure, st)
         growing: dict[str, int] = {}
         try:
             now = settle({})
@@ -285,10 +292,11 @@ class Analysis:
                 raise
             growing = {a: 0 for a in steps}
             for _ in range(8):
-                held = {a: (init[a][0], init[a][1] + k * (self.max_len - 1)) for a, k in growing.items()}
+                held = {a: (init[a][0], init[a][1] + k * max(most_turns - 1, 0)) for a, k in growing.items()}
                 try:
                     now = settle(held)
                     symbolic = replace(entry, env={**entry.env, **now}, facts=frozenset(), alias={})
+                    symbolic = self.assume(s.c, True, symbolic) if isinstance(s, While) else symbolic
                     most = {a: max(k, self.growth(steps[a], a, symbolic)) for a, k in growing.items()}
                 except Unsupported:
                     raise first from None
@@ -297,19 +305,29 @@ class Analysis:
                 growing = most
             else:
                 raise first
-            self.needs_length = True
+            self.needs_length |= isinstance(s, ForEach)
         # Once more in the final state, to record what the port's words have to hold.
         self.peak, self.widths = peak, widths
         turn(now)
         self.line = line
         for a, k in growing.items():
-            now[a] = (init[a][0], init[a][1] + k * self.max_len)
+            now[a] = (init[a][0], init[a][1] + k * most_turns)
             if now[a][1] > U64_MAX:
-                self.refuse(f"`{a}` can reach {now[a][1]} after {self.max_len} items; pass a smaller --max-len")
+                self.refuse(f"`{a}` can reach {now[a][1]} after {most_turns} "
+                            + ("items; pass a smaller --max-len" if isinstance(s, ForEach) else "turns; give narrower types"))
             self.peak = max(self.peak, now[a][1])
             self.growing[a] = (init[a][1], k)
         self.fixed = {a: r for a, r in now.items() if a not in growing and self.fn.kinds[a] == "int"}
+        if isinstance(s, While):
+            return self.assume(s.c, False, replace(entry, env={**entry.env, **now}))
         return replace(entry, env={**{k: v for k, v in entry.env.items() if k != s.var}, **now})
+
+    def turns(self, measure: Expr, st: State) -> int:
+        """The most turns that a `while` can take. The port never computes this, so it may go past its words."""
+        match measure:
+            case Bin("-", up, down):
+                return max(self._range(up, st)[1] - self._range(down, st)[0], 0)
+        return self._range(measure, st)[1]
 
     def growth(self, e: Expr, acc: str, st: State | None) -> int:
         """The most that one turn adds, for a step that `_grows` accepts."""
@@ -354,6 +372,8 @@ def _literals(fn: Function) -> set[int]:
                     expr(c), stmts(t), stmts(f)
                 case ForEach(_, _, _, b):
                     stmts(b)
+                case While(_, c, b):
+                    expr(c), stmts(b)
 
     stmts(fn.body)
     return out
