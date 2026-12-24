@@ -68,7 +68,7 @@ Bizde aynı fonksiyonun sözleşmesi `result ≡ div_model x y`. Yanlış cevap 
 2. Aynı ara temsilden AnTT modelini, Rattle portunu ve döngü değişmezini üret.
 3. Taşma, negatif sonuç ve sıfıra bölmeyi önceden ele. Gereken sınırı sözleşmeye yaz ve raporda göster.
 4. Modeli orijinalle karşılaştır. Model metnini AnTT'nin çekirdeğine de hesaplat ve yanlış cevabı reddettiğini gör.
-5. Port = model kısmını Rattle'a kanıtlat. **Bu adım henüz çalıştırılmadı.**
+5. Port = model kısmını Rattle'a kanıtlat. 24 Aralık'ta 9 örneğin 8'inde başarılı oldu.
 
 ## Bugünkü kanıtlar
 
@@ -76,16 +76,17 @@ Bizde aynı fonksiyonun sözleşmesi `result ≡ div_model x y`. Yanlış cevap 
 - 2.400 rastgele fonksiyondan 2.232'si çevrildi (1.018'i döngülü), kalanı reddedildi. Beş tohumda port rustc ile denendi; altıncı tohumda model, 60 fonksiyon için AnTT ile de denendi. Fark çıkmadı.
 - Fuzz testi geliştirme sırasında iki gerçek hata buldu (dar kelime seçimi, türsüz sabitler). İkisi de düzeltildi.
 - Bilerek yerleştirilen 4 hatanın 4'ünü testler yakaladı.
+- **Rattle'ın gerçek derleyicisi 9 portun 8'ini tüm girdiler için kanıtladı** (24 Aralık, GitHub Actions). Elle kanıt eklenmedi. Kanıtlanan 8 portun gizli hata eklenmiş hâllerini de reddetti.
 - AnTT, `adler32` değişmezinin korunduğunu ve `average` toplamının taşmadığını tüm girdiler için kabul etti. Bu, Rattle'ın üreteceği hedeflerin elle yazılmış bir benzeri; yerine geçmez.
 
 ## Bilinmeyenler
 
-- Üretilen kanıt dosyalarını Rattle'ın kabul edip etmeyeceği. En büyük risk bu; özellikle bit işlemli döngülerde (`fnv1a`) ek lemma gerekebilir.
+- `fnv1a` tek bir hedefte takıldı: `h ^ byte` sonucunun 2^32'nin altında kaldığı. Bunun için üreticinin bir lemma eklemesi gerekiyor.
 - Python → model çevirisi kanıtlı değil, test ediliyor.
 
 ## Sıradaki adımlar
 
-1. Bir Rattle derleyicisi bulup 9 örneği gerçekten kanıtlatmak.
+1. `fnv1a` için eksik XOR lemmasını üretmek.
 2. `while` (gcd), döngü içinde `return` ve işaretli tamsayılar.
 3. Rust ve TypeScript kaynakları; ara temsil buna uygun.
 4. Kodlama ajanları için skill ve MCP; rakiplerin çoğunda var.

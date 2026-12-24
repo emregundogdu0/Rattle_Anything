@@ -3,7 +3,7 @@
 **Give it a Python function. Get a [Rattle](https://github.com/anthropics/rattle) port whose contract is the whole function.**
 
 > [!WARNING]
-> Early work. The models are checked by AnTT, Rattle's proof checker. **No port has been through the Rattle compiler yet**, so no port here is proved. Every report says so. Unofficial, and not affiliated with Anthropic.
+> Early work. Rattle has proved 8 of the 9 ports of [`examples/everyday.py`](examples/everyday.py) that rattle-it writes, for every input: see [what is proved](#what-is-proved). That a model means what the Python does is tested, not proved. Unofficial, and not affiliated with Anthropic.
 
 A proof is only as good as its contract. This contract for `x // y` can be proved, and a port that always returns 0 meets it:
 
@@ -55,11 +55,26 @@ The model takes one step where the loop takes one turn. So the invariant, "what 
 | model = original | Both run on the same inputs | Every input if there are at most 65,536, else a sample |
 | the model's text = original | AnTT's kernel computes the answers, and has to refuse a wrong one | Up to 60 inputs |
 | port = original | `rustc` compiles the port's body with overflow checks | The same inputs as the first |
-| **port = model** | **Rattle's proof** | **Every input. Not run yet.** |
+| **port = model** | **Rattle's proof** | **Every input. `port` doesn't run it; [the workflow](.github/workflows/proofs.yml) does.** |
 
 Python has no formal semantics here, so "model = original" is always a test, unless the inputs are few enough to try them all.
 
 To use AnTT, build it from Rattle's repository (`cargo build --release -p antt`, about 15 minutes) and pass `--antt PATH/target/release/antt`. With `--antt-volume NAME`, it runs in Docker from a volume that holds the checkout as `rattle/`.
+
+## What is proved
+
+On 2026-12-24, the real Rattle compiler checked the ports as rattle-it wrote them, with no proof added by hand.
+
+| Function | Rattle's answer |
+|---|---|
+| `clamp` | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51537758528) |
+| `is_leap`, `days_in_month`, `distance` | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51539039039) |
+| `count_above`, `average`, `luhn_valid`, `adler32`, each with a loop | [proved](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51539039039) |
+| `fnv1a` | [**not proved**](https://github.com/emregundogdu0/Rattle_Anything/actions/runs/51539039039): it can't see yet that `h ^ byte` stays below 2^32, so that the multiplication after it can't overflow |
+
+`count_above`, `average` and `luhn_valid` are proved for lists of up to 4,294,967,295 items, a limit that their contracts state.
+
+Each proved port was then given a bug that shows only on a rare input, such as a list of exactly 4,099 items, and Rattle refused it. The compiler is an unofficial build, pinned by its hash: [`ci/install-rattle.sh`](ci/install-rattle.sh) says where it comes from.
 
 ## What it can port
 
