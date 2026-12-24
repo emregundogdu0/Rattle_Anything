@@ -82,7 +82,7 @@ def port(a) -> int:
     if out.exists() and any(out.iterdir()) and not (mine.exists() and a.force):
         raise SystemExit(f"{out} isn't empty; pass --force to replace an earlier port there")
 
-    rows, exhaustive = evidence.inputs(fn, a.seed, a.cases)
+    rows, exhaustive = evidence.inputs(model, a.seed, a.cases)
     want = evidence.answers(evidence.load(source, path.resolve(), name), fn, rows)
     antt = evidence.Antt.find(a.antt, a.antt_volume)
     with ThreadPoolExecutor() as pool:

@@ -19,10 +19,12 @@ from pathlib import Path
 
 from . import emit
 from .ir import WIDTHS, Bin, Function, Lit, Model, Unsupported, children
-from .model import call, evaluate
+from .model import call, evaluate, turns
 from .ranges import Bounds, _literals
 
 EXHAUSTIVE = 2**16
+TURNS = 500  # A `while` may take billions of turns on one input. Tests run those that take at most so many,
+ALL_TURNS = 10**6  # and at most so many in all.
 
 
 @dataclass
@@ -45,14 +47,33 @@ def allowed(fn: Function, args: list) -> bool:
     return fn.requires is None or bool(evaluate(fn.requires, {p.name: a for p, a in zip(fn.params, args)}))
 
 
-def inputs(fn: Function, seed: int, count: int) -> tuple[list[list], bool]:
-    """Every input if there are at most 2^16; else edges, the source's constants, and random ones."""
+def is_while(model: Model) -> bool:
+    return model.loop is not None and model.loop.items is None
+
+
+def inputs(model: Model, seed: int, count: int, most: int = EXHAUSTIVE) -> tuple[list[list], bool]:
+    """Every input if there are at most 2^16, or some `most` spread over them; else edges, the source's constants,
+    and random ones."""
+    fn, left = model.function, ALL_TURNS
+
+    def short(args: list) -> bool:
+        nonlocal left
+        if not is_while(model):
+            return True
+        took = turns(model, args, TURNS)
+        left -= TURNS if took is None else took
+        return took is not None
+
     total = 1
     for p in fn.params:
         total = total * _domain(p.type) if not p.is_list and total <= EXHAUSTIVE else EXHAUSTIVE + 1
     if total <= EXHAUSTIVE:
         axes = [[False, True] if p.type == "bool" else range(_domain(p.type)) for p in fn.params]
-        return [list(a) for a in itertools.product(*axes) if allowed(fn, list(a))], True
+        every = [list(a) for a in itertools.product(*axes) if allowed(fn, list(a))]
+        some = every[:: max(1, len(every) // most)]
+        if all(left > 0 and short(a) for a in some):
+            return some, len(some) == len(every)
+        left = ALL_TURNS
 
     rng = random.Random(seed)
     marks = {m for v in _literals(fn) | (_literals_of(fn.requires) if fn.requires else set()) for m in (v - 1, v, v + 1)}
@@ -78,12 +99,12 @@ def inputs(fn: Function, seed: int, count: int) -> tuple[list[list], bool]:
         args: list = []
         for p in fn.params:
             args.append(value(p, args))
-        if allowed(fn, args):
+        if allowed(fn, args) and short(args):
             out.append(args)
-            if len(out) == count:
-                break
+        if len(out) == count or left <= 0:
+            break
     if not out:
-        raise Unsupported("found no input that meets --requires")
+        raise Unsupported("found no input that meets --requires" + (f" and takes at most {TURNS} turns" if is_while(model) else ""))
     return out, False
 
 
@@ -123,16 +144,17 @@ def _call_text(fn: Function, args: list) -> str:
     return f"{fn.name}({', '.join(map(repr, args))})"
 
 
-def compare(name: str, fn: Function, rows: list[list], want: list, got: list, exhaustive: bool) -> Check:
+def compare(name: str, model: Model, rows: list[list], want: list, got: list, exhaustive: bool) -> Check:
+    fn = model.function
     for args, w, g in zip(rows, want, got):
         if type(w) is not type(g) or w != g:
             return Check(name, "fail", f"{_call_text(fn, args)}: the original gives {w}, this gives {g}", len(rows))
-    kind = "every input" if exhaustive else "a sample"
+    kind = "every input" if exhaustive else f"a sample, of calls with at most {TURNS} turns" if is_while(model) else "a sample"
     return Check(name, "pass", f"{len(rows)} inputs agree ({kind})", len(rows), exhaustive)
 
 
 def check_model(model: Model, rows: list[list], want: list, exhaustive: bool) -> Check:
-    return compare("model = original", model.function, rows, want, [call(model, r) for r in rows], exhaustive)
+    return compare("model = original", model, rows, want, [call(model, r) for r in rows], exhaustive)
 
 
 # --- the port, compiled by rustc -------------------------------------------------------
@@ -206,7 +228,7 @@ def check_port(model: Model, bounds: Bounds, rows: list[list], want: list, exhau
         return Check(name, "skipped", str(e))
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         return Check(name, "fail", str(e))
-    return compare(name, model.function, rows, want, [parse(g) for g in got], exhaustive)
+    return compare(name, model, rows, want, [parse(g) for g in got], exhaustive)
 
 
 # --- AnTT ------------------------------------------------------------------------------

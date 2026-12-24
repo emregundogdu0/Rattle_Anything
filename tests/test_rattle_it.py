@@ -141,7 +141,7 @@ class Evidence(unittest.TestCase):
         for path, name in [*((EXAMPLES, n) for n in PORTABLE), (CHECKSUMS, "bsd_checksum")]:
             source = path.read_text(encoding="utf-8")
             model, bounds = port(source, name)
-            rows, every = evidence.inputs(model.function, 0, 500)
+            rows, every = evidence.inputs(model, 0, 500)
             want = evidence.answers(evidence.load(source, path, name), model.function, rows)
             self.assertEqual("pass", evidence.check_model(model, rows, want, every).status, name)
             units.append((model, bounds, rows, want))
@@ -162,7 +162,7 @@ class Evidence(unittest.TestCase):
     def test_another_behaviour_is_caught(self):
         right = "def f(x: 'u8', y: 'u8'):\n    return x // y\n"
         model, bounds = port(right, requires="y != 0")
-        rows, every = evidence.inputs(model.function, 0, 100)
+        rows, every = evidence.inputs(model, 0, 100)
         self.assertTrue(every)
         self.assertEqual(255 * 256, len(rows))
         # `result <= x` alone would accept this one.
@@ -182,7 +182,7 @@ class Evidence(unittest.TestCase):
 
         def one(name: str):
             model, _ = port(source, name)
-            rows, _ = evidence.inputs(model.function, 0, 40)
+            rows, _ = evidence.inputs(model, 0, 40)
             want = evidence.answers(evidence.load(source, EXAMPLES, name), model.function, rows)
             return evidence.check_antt(antt, model, "everyday.py", rows, want, 20)
 

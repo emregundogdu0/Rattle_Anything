@@ -22,7 +22,7 @@ def corpus():
             model, bounds = translate(source, f"f{i}", {}, "u32", None, 2**32 - 1)
         except Unsupported:
             continue
-        rows, _ = evidence.inputs(model.function, i, 40)
+        rows, _ = evidence.inputs(model, i, 40)
         rows = rows if len(rows) <= 300 else rows[:: len(rows) // 300]
         want = evidence.answers(evidence.load(source, None, f"f{i}"), model.function, rows)
         out.append((source, model, bounds, rows, want))

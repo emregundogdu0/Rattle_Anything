@@ -93,7 +93,7 @@ class Spoil(unittest.TestCase):
         for path, name in [*((EXAMPLES, n) for n in PORTABLE), (CHECKSUMS, "bsd_checksum")]:
             source = path.read_text(encoding="utf-8")
             model, bounds = port(source, name)
-            rows, _ = evidence.inputs(model.function, 0, 200)
+            rows, _ = evidence.inputs(model, 0, 200)
             want = evidence.answers(evidence.load(source, path, name), model.function, rows)
             units.append((model, bounds, rows))
             wants.append(want)
