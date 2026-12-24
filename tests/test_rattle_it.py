@@ -114,6 +114,17 @@ class Contracts(unittest.TestCase):
         self.assertEqual([], port("def f(x: 'u8', y: 'u8'):\n    return x ^ y\n")[1].xors)
         self.assertEqual([8, 16], port("def f(x: 'u8', y: 'u16'):\n    return ((x ^ 1) + (x ^ y)) * 9\n")[1].xors)
 
+    def test_only_a_xor_adds_a_lemma_to_the_tactic(self):
+        for name in PORTABLE:
+            text = emit.proofs(port(self.source, name)[1])
+            if name != "fnv1a":
+                self.assertIn("use auto as default_tactic", text, name)
+                self.assertNotIn("bit_xor", text, name)
+                continue
+            self.assertIn("pub bit_xor-fits-32 : (a b : ℕ) → a < 2 ^ 32 → b < 2 ^ 32 → bit_xor a b < 2 ^ 32\n"
+                          "bit_xor-fits-32 = bit_xor-lt-two-pow 32\n", text)
+            self.assertIn("pub ruleset default_tactic = (auto, bit_xor-fits-32)\n", text)
+
     def test_constants_alone_are_typed(self):
         model, bounds = port("def f(x: 'u32'):\n    return x if (2 * 31) & 0xFFFFFFFF < 7 else 1\n")
         self.assertIn("2u32", emit.rust(model, bounds))

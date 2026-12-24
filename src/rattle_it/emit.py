@@ -364,11 +364,22 @@ def _lens(e: Expr, now: dict[str, str]) -> Expr:
     return e
 
 
-PROOFS = """from RattleGenerated.Prelude use ThisTarget
-mod proofs ⦃this_target : ThisTarget⦄ where
+def proofs(bounds: Bounds) -> str:
+    head = "from RattleGenerated.Prelude use ThisTarget\nmod proofs ⦃this_target : ThisTarget⦄ where\n\n"
+    note = "-- Rattle tries this on each goal. If the build leaves one open, answer it here by its name.\n"
+    if not bounds.xors:
+        return f"{head}{note}pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic\n"
+    names = [f"bit_xor-fits-{k}" for k in bounds.xors]
+    lemmas = "\n".join(f"""pub {name} : (a b : ℕ) → a < 2 ^ {k} → b < 2 ^ {k} → bit_xor a b < 2 ^ {k}
+{name} = bit_xor-lt-two-pow {k}
+""" for name, k in zip(names, bounds.xors))
+    return f"""{head}from Prim.Native.Nat use bit_xor, ℕ, ◌<◌, ◌^◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from native.Bits use bit_xor-lt-two-pow
 
--- Rattle tries this on each goal. If the build leaves one open, answer it here by its name.
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+-- `auto` has this for every width, but doesn't try one that the goal never mentions.
+{lemmas}
+{note}pub ruleset default_tactic = (auto, {', '.join(names)})
 """
 
 
@@ -404,4 +415,4 @@ def cases(model: Model, rows: list[tuple[list, object]]) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["antt", "bazel", "cases", "contract", "invariants", "rattle", "rust", "rust_arm", "show", "specs"]
+__all__ = ["antt", "bazel", "cases", "contract", "invariants", "proofs", "rattle", "rust", "rust_arm", "show", "specs"]

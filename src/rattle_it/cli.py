@@ -27,7 +27,7 @@ def translate(source: str, name: str, types: dict[str, str], default_int: str, r
 
 def files(model, bounds, origin: str) -> dict[str, str]:
     out = {"src/lib.rt": emit.rattle(model, bounds, origin), "specs/Lib.antt": emit.specs(model, origin),
-           "proofs/Lib.antt": emit.PROOFS, **emit.bazel(model.function)}
+           "proofs/Lib.antt": emit.proofs(bounds), **emit.bazel(model.function)}
     loop = emit.invariants(model, bounds)
     if loop:
         out["proofs/Invariants.antt"] = loop
