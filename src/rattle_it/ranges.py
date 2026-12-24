@@ -40,6 +40,7 @@ class Bounds:
     fixed: dict[str, Range]  # loop accumulators that stay in a range
     growing: dict[str, tuple[int, int]]  # those that grow: (at most this at first, at most this per turn)
     result: Range
+    xors: list[int]  # the widths in bits, below the word's, that a `^` stays within
 
 
 def _join(a: Range, b: Range) -> Range:
@@ -59,6 +60,7 @@ class Analysis:
         self.model = model
         self.max_len = max_len
         self.peak = 1
+        self.xors: set[int] = set()
         self.line: int | None = None
         self.needs_length = False
         self.fixed: dict[str, Range] = {}
@@ -131,7 +133,10 @@ class Analysis:
                     case "&":
                         return 0, min(ah, bh)
                     case "|" | "^":
-                        return (max(al, bl) if op == "|" else 0), 2 ** max(ah.bit_length(), bh.bit_length()) - 1
+                        bits = max(ah.bit_length(), bh.bit_length())
+                        if op == "^":
+                            self.xors.add(bits)
+                        return (max(al, bl) if op == "|" else 0), 2**bits - 1
                     case "min":
                         return min(al, bl), min(ah, bh)
                     case "max":
@@ -271,7 +276,7 @@ class Analysis:
                     now = tight
             return now
 
-        peak, line = self.peak, s.line
+        peak, xors, line = self.peak, set(self.xors), s.line
         growing: dict[str, int] = {}
         try:
             now = settle({})
@@ -295,7 +300,7 @@ class Analysis:
                 raise first
             self.needs_length = True
         # Once more in the final state, to record what the port's words have to hold.
-        self.peak = peak
+        self.peak, self.xors = peak, xors
         turn(now)
         self.line = line
         for a, k in growing.items():
@@ -397,4 +402,5 @@ def analyse(model: Model, max_len: int = 2**32 - 1) -> Bounds:
         raise Unsupported(f"the constant {a.peak} doesn't fit in 64 bits")
     widest = max([WIDTHS[p.element] for p in fn.params if p.type != "bool"], default=8)
     word = next(t for t, w in WIDTHS.items() if w >= widest and a.peak < 2**w)
-    return Bounds(word, a.needs_length, max_len, a.fixed, a.growing, a.result)
+    xors = sorted(k for k in a.xors if k < WIDTHS[word])
+    return Bounds(word, a.needs_length, max_len, a.fixed, a.growing, a.result, xors)

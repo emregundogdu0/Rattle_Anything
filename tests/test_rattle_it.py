@@ -107,6 +107,13 @@ class Contracts(unittest.TestCase):
             model, bounds = port(self.source, name)
             self.assertEqual([], emit.requires_clauses(model, bounds))
 
+    def test_the_width_of_a_xor_is_that_of_the_final_ranges(self):
+        for name in PORTABLE:
+            self.assertEqual([32] if name == "fnv1a" else [], port(self.source, name)[1].xors, name)
+        # The type of the port already says that this one fits.
+        self.assertEqual([], port("def f(x: 'u8', y: 'u8'):\n    return x ^ y\n")[1].xors)
+        self.assertEqual([8, 16], port("def f(x: 'u8', y: 'u16'):\n    return ((x ^ 1) + (x ^ y)) * 9\n")[1].xors)
+
     def test_constants_alone_are_typed(self):
         model, bounds = port("def f(x: 'u32'):\n    return x if (2 * 31) & 0xFFFFFFFF < 7 else 1\n")
         self.assertIn("2u32", emit.rust(model, bounds))
