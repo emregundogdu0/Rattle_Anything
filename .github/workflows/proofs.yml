@@ -54,9 +54,17 @@ jobs:
     timeout-minutes: 60
     steps:
       - run: |
-          cat > price.py <<'EOF'
+          mkdir src
+          cat > src/price.py <<'EOF'
           def discount(price: "u32", percent: "u8") -> int:
               return price * (100 - percent) // 100
+
+
+          def basket(prices: list) -> int:
+              paid = 0
+              for price in prices:
+                  paid += price
+              return paid
 
 
           def halve(n: int) -> int:
@@ -67,8 +75,11 @@ jobs:
       - id: rattle
         uses: emregundogdu0/Rattle_Anything@main
         with:
-          functions: price.py::discount --requires "percent <= 100"
-      - run: cat "$PORTS/discount_rt/src/lib.rt" "$PORTS/discount_rt/evidence.json"
+          # The README's example.
+          functions: |
+            src/price.py::discount --requires "percent <= 100"
+            src/price.py::basket --types prices=list[u16]
+      - run: cat "$PORTS"/{discount,basket}_rt/{src/lib.rt,evidence.json}
         env:
           PORTS: ${{ steps.rattle.outputs.ports }}
       # What can't be ported has to fail the job, or a green check would mean nothing.
@@ -76,7 +87,7 @@ jobs:
         continue-on-error: true
         uses: emregundogdu0/Rattle_Anything@main
         with:
-          functions: price.py::halve
+          functions: src/price.py::halve
       - run: test "$OUTCOME" = failure
         env:
           OUTCOME: ${{ steps.refused.outcome }}
