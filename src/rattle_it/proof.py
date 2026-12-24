@@ -54,7 +54,7 @@ def check(folder: Path, fn: Function, word: str, rows: list[list], want: list, b
             if goals:
                 return no("Rattle left open " + ", ".join(f"`{g}` (src/lib.rt, line {n})" for g, n in goals))
             return no("the build broke before Rattle could decide: "
-                      + next((s for s in out.splitlines() if s.lower().startswith("error")), f"exit code {code}"))
+                      + next((s for word in ("error", "ERROR") for s in out.splitlines() if s.startswith(word)), f"exit code {code}"))
         # What was built has to include the theorem, not only code.
         code, out = _run([*bazel, "aquery", *flags, "--output=summary", f"mnemonic('RattleTheorem', {target})"], folder)
         if code or "RattleTheorem: 1" not in out:
